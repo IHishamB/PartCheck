@@ -17,8 +17,10 @@ Everything runs in the browser. Orders are saved in the phone's browser storage 
 | `app.js` | All logic: camera, code parsing, matching, import, export |
 | `manifest.webmanifest`, `icon.svg` | Lets you "Add to Home screen" as an app |
 | `sw.js` | Keeps a copy for when the network is weak |
+| `vendor/zxing-wasm-reader.js`, `vendor/zxing_reader.wasm` | zxing-cpp barcode reader (WebAssembly), reads Data Matrix well on every phone |
+| `vendor/xlsx.full.min.js` | SheetJS, for Excel import and export |
 
-Libraries load from CDNs: ZXing (barcode reading on iPhone and on browsers without a built-in reader), SheetJS (Excel), and pdf.js (PDF import, loaded only when needed).
+pdf.js (for PDF import) loads from cdnjs only when you pick a PDF.
 
 ## Publish on GitHub Pages
 
@@ -42,7 +44,8 @@ To update the app later, change the files and push again. If the phone still sho
 
 ## Notes
 
-- **Best reading:** Android Chrome uses its built-in barcode reader. iPhone, and browsers without one, use ZXing instead, which reads one code at a time. Hold the phone so the code is inside the white box.
+- **Reading:** the app uses the phone's built-in barcode reader where there is one (Android Chrome) plus the zxing-cpp reader on every browser. Hold the phone so the code is inside the white box, with a little white space around it.
+- **Digi-Key bag labels:** the big Data Matrix carries the Digi-Key part number (`P` / `30P`), the manufacturer part number (`1P`), the sales order (`1K`), the invoice (`10K`) and the quantity (`Q`).
 - **Matching:** bag codes are matched by the Digi-Key part number or the manufacturer part number. The packing list's Data Matrix codes carry the manufacturer part number and quantity.
 - **Quantity:** if a code has no quantity (`Q`), the line is marked "qty not counted". Tap the line to enter the count.
 - **Codes that are ignored while scanning items:** plain number codes (box or order numbers) never count as an item.

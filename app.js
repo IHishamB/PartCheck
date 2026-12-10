@@ -154,7 +154,10 @@ $('#loadDone').addEventListener('click', () => { adding = false; stopCam(); rend
 // ---------------- reading codes ----------------
 // ANSI MH10.8.2 2D labels (Digi-Key): [)>␞06␝P<part>␝1P<mfr part>␝…␝Q<qty>␞␄
 function parseCode(raw) {
+  // some readers show control characters as symbols: ␝ (GS) ␞ (RS) ␄ (EOT)
+  raw = String(raw).replace(/\u241D/g, '\x1d').replace(/\u241E/g, '\x1e').replace(/\u2404/g, '\x04');
   const r = {pns: [], qty: null, dk: '', mfg: '', structured: false};
+  raw = raw.trim();
   if (raw.startsWith('[)>')) {
     r.structured = true;
     raw.split('\x1d').forEach(p => {
@@ -295,34 +298,38 @@ function stopCam() {
   $('#camSec').hidden = true;
   if (pend) flushPend();
 }
-// ZXing fallback (iPhone / browsers without BarcodeDetector)
-let ZR = null, ZH = null;
-function zx() {
-  if (ZR || !window.ZXing) return ZR;
-  const Z = ZXing, F = Z.BarcodeFormat;
-  ZH = new Map(); ZH.set(Z.DecodeHintType.POSSIBLE_FORMATS, [F.DATA_MATRIX, F.QR_CODE, F.CODE_128, F.CODE_39, F.PDF_417]); ZH.set(Z.DecodeHintType.TRY_HARDER, true);
-  ZR = new Z.MultiFormatReader(); ZR.setHints(ZH); return ZR;
+// zxing-cpp (WebAssembly) reader — works on every browser, including iPhone
+let zxReady = null;
+function zxInit() {
+  if (zxReady || !window.ZXingWASM) return zxReady;
+  const wasm = new URL('vendor/zxing_reader.wasm', location.href).href;
+  zxReady = ZXingWASM.prepareZXingModule({overrides: {locateFile: (p, prefix) => p.endsWith('.wasm') ? wasm : prefix + p}, fireImmediately: true}).catch(() => null);
+  return zxReady;
 }
 const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
-function zxFrame(v) {
-  const r = zx(); if (!r || !v.videoWidth) return [];
-  // centre crop (the aim box), scaled so the long side is ~900px
-  const sw = v.videoWidth * 0.8, sh = v.videoHeight * 0.8, sx = (v.videoWidth - sw) / 2, sy = (v.videoHeight - sh) / 2;
-  const k = Math.min(1, 900 / Math.max(sw, sh));
+async function zxFrame(v) {
+  if (!window.ZXingWASM || !v.videoWidth) return [];
+  await zxInit();
+  // centre crop (around the aim box), long side ~1000px
+  const sw = v.videoWidth * 0.85, sh = v.videoHeight * 0.85, sx = (v.videoWidth - sw) / 2, sy = (v.videoHeight - sh) / 2;
+  const k = Math.min(1, 1000 / Math.max(sw, sh));
   cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
   cx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
   try {
-    const src = new ZXing.HTMLCanvasElementLuminanceSource(cv);
-    return [r.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src)), ZH).getText()];
-  } catch (e) { return []; } finally { try { r.reset(); } catch (e) {} }
+    const r = await ZXingWASM.readBarcodes(cx.getImageData(0, 0, cv.width, cv.height),
+      {formats: ['DataMatrix', 'QRCode', 'Code128', 'Code39', 'PDF417'], tryHarder: true, maxNumberOfSymbols: 4});
+    return r.filter(x => x.isValid !== false && x.text).map(x => x.text);
+  } catch (e) { return []; }
 }
 async function loop() {
   if (!cam.stream) return;
   const v = $('#video');
   let codes = [];
   if (v.readyState >= 2) {
+    cam.frame++;
     if (cam.det) { try { codes = (await cam.det.detect(v)).map(b => b.rawValue); } catch (e) {} }
-    else codes = zxFrame(v);
+    // no built-in reader, or it saw nothing: try zxing-cpp (every frame without native, every 2nd with)
+    if (!codes.length && (!cam.det || cam.frame % 2 === 0)) codes = await zxFrame(v);
   }
   const now = Date.now();
   for (const raw of codes) {
@@ -331,7 +338,7 @@ async function loop() {
     const r = cam.mode === 'list' ? listCode(raw) : itemCode(raw);
     if (r) { beep(r.ok); camFlash(r.ok ? 'ok' : 'warn', r.text); }
   }
-  cam.t = setTimeout(loop, cam.det ? 120 : 40);
+  cam.t = setTimeout(loop, 60);
 }
 $('#scanList').addEventListener('click', () => { adding = true; render(); startCam('list'); $('#loadDone').hidden = false; $('#lmsg').textContent = 'Each line is added as it is read.'; });
 $('#scanItems').addEventListener('click', () => startCam('items'));
@@ -406,5 +413,6 @@ $('#tbtn').addEventListener('click', () => { if (undoFn) undoFn(); $('#toast').s
 
 if (!order() && orders.length) cur = orders[orders.length - 1].id;
 render();
+zxInit();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
