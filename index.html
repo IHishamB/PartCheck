@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff4a1c">
+<title>Order check-in</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="wrap">
+  <h1>Order check-in</h1>
+  <div class="ord">
+    <select id="ordSel" aria-label="Order"></select>
+    <button id="newOrd" type="button">New</button>
+  </div>
+</header>
+
+<!-- Live camera -->
+<section class="wrap" id="camSec" hidden>
+  <div class="cam">
+    <video id="video" playsinline muted></video>
+    <div class="aim" aria-hidden="true"></div>
+    <div class="camTop"><span id="camMode"></span><span id="camHint"></span></div>
+    <div class="camBar">
+      <button type="button" id="torch" hidden>Light</button>
+      <button type="button" id="camStop" class="stop">Done</button>
+    </div>
+    <div class="flash" id="camFlash"></div>
+  </div>
+</section>
+
+<!-- Step 1: load the packing list -->
+<section class="wrap" id="loadSec">
+  <div class="load">
+    <h2>1 · Load the packing list</h2>
+    <p>Point the camera at the square codes (Data Matrix) on each line of the packing list, or import the PDF / Excel from Digi-Key.</p>
+    <button type="button" class="big-btn" id="scanList">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8h2v8H7zM11 8h1v8h-1zM14 8h3v8h-3z"/></svg>
+      Scan the list with the camera
+    </button>
+    <div class="g2">
+      <label class="btn ghost">PDF or Excel<input type="file" id="listFile" accept=".pdf,.xlsx,.xls,.csv,.txt,application/pdf"></label>
+      <button type="button" class="ghost" id="pasteT">Paste text</button>
+    </div>
+    <div id="pasteBox" hidden>
+      <textarea id="pasteTxt" placeholder="One line per part: part number, manufacturer part number, quantity"></textarea>
+      <button id="pasteGo" type="button">Read list</button>
+    </div>
+    <div class="lmsg" id="lmsg" role="status"></div>
+    <button type="button" class="go" id="loadDone" hidden>Done — start receiving</button>
+  </div>
+</section>
+
+<!-- Step 2: receive -->
+<section class="wrap" id="scanSec" hidden>
+  <div class="pad">
+    <div class="tally"><div class="big" id="tNum">0<small>/0</small></div><div class="lbl" id="tLbl">received</div></div>
+    <div class="prog"><i id="tBar"></i></div>
+    <button type="button" class="big-btn light" id="scanItems">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3M7 8h2v8H7zM11 8h1v8h-1zM14 8h3v8h-3z"/></svg>
+      Scan items
+    </button>
+    <form class="manual" id="manual"><input id="code" placeholder="Part number or USB scanner" autocomplete="off" enterkeyhint="done"><button type="submit">Check</button></form>
+  </div>
+  <div id="res" hidden role="status"></div>
+</section>
+
+<!-- Lines -->
+<section class="wrap" id="listSec" hidden>
+  <div class="lh"><h2>Packing list</h2>
+    <div class="chips" id="chips"><button data-f="all" aria-pressed="true">All</button><button data-f="pending">Missing</button><button data-f="ok">Received</button><button data-f="warn">Issues</button></div>
+  </div>
+  <ul id="lines"></ul>
+  <button class="link" id="addMore" type="button">Add more lines to this list</button>
+</section>
+
+<div class="dock" id="dock" hidden><div class="wrap">
+  <button class="x" id="xl">Export Excel report</button>
+  <button id="csv">CSV</button>
+  <button id="del">Delete</button>
+</div></div>
+<div id="toast"><span id="tmsg"></span><button id="tbtn" hidden>Undo</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
